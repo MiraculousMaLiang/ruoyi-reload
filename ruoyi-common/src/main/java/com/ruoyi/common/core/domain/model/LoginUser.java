@@ -2,17 +2,15 @@ package com.ruoyi.common.core.domain.model;
 
 import com.alibaba.fastjson2.annotation.JSONField;
 import com.ruoyi.common.core.domain.entity.SysUser;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.userdetails.UserDetails;
-import java.util.Collection;
+import java.io.Serializable;
 import java.util.Set;
 
 /**
- * 登录用户身份权限
- * 
+ * 登录用户身份信息 (适配 Sa-Token)
+ *
  * @author ruoyi
  */
-public class LoginUser implements UserDetails
+public class LoginUser implements Serializable
 {
     private static final long serialVersionUID = 1L;
 
@@ -27,7 +25,7 @@ public class LoginUser implements UserDetails
     private Long deptId;
 
     /**
-     * 用户唯一标识
+     * 用户唯一标识 (Sa-Token 的 token)
      */
     private String token;
 
@@ -67,6 +65,11 @@ public class LoginUser implements UserDetails
     private Set<String> permissions;
 
     /**
+     * 角色列表
+     */
+    private Set<String> roles;
+
+    /**
      * 用户信息
      */
     private SysUser user;
@@ -78,6 +81,7 @@ public class LoginUser implements UserDetails
     public LoginUser(SysUser user, Set<String> permissions)
     {
         this.user = user;
+        this.userId = user.getUserId();
         this.permissions = permissions;
     }
 
@@ -88,6 +92,8 @@ public class LoginUser implements UserDetails
         this.user = user;
         this.permissions = permissions;
     }
+
+    // ==================== Getter和Setter方法 ====================
 
     public Long getUserId()
     {
@@ -119,63 +125,15 @@ public class LoginUser implements UserDetails
         this.token = token;
     }
 
-    @JSONField(serialize = false)
-    @Override
+    @JSONField(serialize = false)  // 序列化时忽略密码
     public String getPassword()
     {
-        return user.getPassword();
+        return user != null ? user.getPassword() : null;
     }
 
-    @Override
     public String getUsername()
     {
-        return user.getUserName();
-    }
-
-    /**
-     * 账户是否未过期,过期无法验证
-     */
-    @JSONField(serialize = false)
-    @Override
-    public boolean isAccountNonExpired()
-    {
-        return true;
-    }
-
-    /**
-     * 指定用户是否解锁,锁定的用户无法进行身份验证
-     * 
-     * @return
-     */
-    @JSONField(serialize = false)
-    @Override
-    public boolean isAccountNonLocked()
-    {
-        return true;
-    }
-
-    /**
-     * 指示是否已过期的用户的凭据(密码),过期的凭据防止认证
-     * 
-     * @return
-     */
-    @JSONField(serialize = false)
-    @Override
-    public boolean isCredentialsNonExpired()
-    {
-        return true;
-    }
-
-    /**
-     * 是否可用 ,禁用的用户不能身份验证
-     * 
-     * @return
-     */
-    @JSONField(serialize = false)
-    @Override
-    public boolean isEnabled()
-    {
-        return true;
+        return user != null ? user.getUserName() : null;
     }
 
     public Long getLoginTime()
@@ -248,6 +206,16 @@ public class LoginUser implements UserDetails
         this.permissions = permissions;
     }
 
+    public Set<String> getRoles()
+    {
+        return roles;
+    }
+
+    public void setRoles(Set<String> roles)
+    {
+        this.roles = roles;
+    }
+
     public SysUser getUser()
     {
         return user;
@@ -256,11 +224,43 @@ public class LoginUser implements UserDetails
     public void setUser(SysUser user)
     {
         this.user = user;
+        if (user != null && this.userId == null)
+        {
+            this.userId = user.getUserId();
+        }
     }
 
-    @Override
-    public Collection<? extends GrantedAuthority> getAuthorities()
+    // ==================== 账户状态检查方法 (可选保留) ====================
+
+    /**
+     * 账户是否未过期
+     */
+    public boolean isAccountNonExpired()
     {
-        return null;
+        return true;
+    }
+
+    /**
+     * 账户是否未锁定
+     */
+    public boolean isAccountNonLocked()
+    {
+        return user != null && "0".equals(user.getStatus());  // 假设 "0" 表示正常状态
+    }
+
+    /**
+     * 凭证是否未过期
+     */
+    public boolean isCredentialsNonExpired()
+    {
+        return true;
+    }
+
+    /**
+     * 账户是否启用
+     */
+    public boolean isEnabled()
+    {
+        return user != null && "0".equals(user.getStatus());  // 假设 "0" 表示正常状态
     }
 }

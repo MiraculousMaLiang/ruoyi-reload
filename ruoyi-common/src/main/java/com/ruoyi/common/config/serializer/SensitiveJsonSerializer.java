@@ -2,6 +2,7 @@ package com.ruoyi.common.config.serializer;
 
 import java.io.IOException;
 import java.util.Objects;
+
 import com.fasterxml.jackson.core.JsonGenerator;
 import com.fasterxml.jackson.databind.BeanProperty;
 import com.fasterxml.jackson.databind.JsonMappingException;
@@ -11,10 +12,10 @@ import com.fasterxml.jackson.databind.ser.ContextualSerializer;
 import com.ruoyi.common.annotation.Sensitive;
 import com.ruoyi.common.core.domain.model.LoginUser;
 import com.ruoyi.common.enums.DesensitizedType;
-import com.ruoyi.common.utils.SecurityUtils;
+import cn.dev33.satoken.stp.StpUtil;
 
 /**
- * 数据脱敏序列化过滤
+ * 数据脱敏序列化过滤（适配 Sa-Token）
  *
  * @author ruoyi
  */
@@ -55,13 +56,24 @@ public class SensitiveJsonSerializer extends JsonSerializer<String> implements C
     {
         try
         {
-            LoginUser securityUser = SecurityUtils.getLoginUser();
-            // 管理员不脱敏
-            return !securityUser.getUser().isAdmin();
+            // 使用 Sa-Token 判断是否登录
+            if (!StpUtil.isLogin()) {
+                return true; // 未登录用户，需要脱敏（如果是公共接口返回的数据）
+            }
+
+            // 从 Sa-Token Session 中获取用户信息
+            Object userObj = StpUtil.getSession().get("loginUser");
+            if (userObj instanceof LoginUser) {
+                LoginUser loginUser = (LoginUser) userObj;
+                // 管理员不脱敏
+                return !loginUser.getUser().isAdmin();
+            }
+
+            return true; // 无法获取用户信息，安全起见进行脱敏
         }
         catch (Exception e)
         {
-            return true;
+            return true; // 出现异常，安全起见进行脱敏
         }
     }
 }
